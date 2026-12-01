@@ -26,17 +26,31 @@ public class KafkaConsumerWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        var bootstrapServers = _config["Kafka:BootstrapServers"] ?? "localhost:9092";
+        
+        // If it's a cloud broker (contains a '.'), enable SASL/SSL
+        var isCloud = !string.IsNullOrEmpty(bootstrapServers) && bootstrapServers.Contains(".");
+
         var config = new ConsumerConfig
         {
-            BootstrapServers = _config["Kafka:BootstrapServers"] ?? "localhost:9092",
+            BootstrapServers = bootstrapServers,
             GroupId = "spine-email-worker-group",
             AutoOffsetReset = AutoOffsetReset.Earliest,
             AllowAutoCreateTopics = true
         };
 
+        // 🔥 Apply Aiven/Cloud SSL & SASL Settings if not running locally
+        if (isCloud)
+        {
+            config.SecurityProtocol = SecurityProtocol.SaslSsl;
+            config.SaslMechanism = SaslMechanism.ScramSha256; // Aiven default
+            config.SaslUsername = _config["Kafka:SaslUsername"];
+            config.SaslPassword = _config["Kafka:SaslPassword"];
+            config.SslCaLocation = _config["Kafka:SslCaLocation"] ?? "./ca.pem";
+        }
+
         using var consumer = new ConsumerBuilder<Ignore, string>(config).Build();
 
-        // 🔥 ADD "contact-form-events" HERE
         var topics = new[] { "password-reset-events", "user-registered-events", "book-finished-events", "contact-form-events" };
         consumer.Subscribe(topics);
 
@@ -99,13 +113,11 @@ public class KafkaConsumerWorker : BackgroundService
                         await db.SaveChangesAsync();
                     }
                 }
-                // 🔥 ADD THIS BLOCK FOR CONTACT FORM
                 else if (topic == "contact-form-events")
                 {
                     var contactEvent = JsonSerializer.Deserialize<ContactFormSubmittedEvent>(message);
                     if (contactEvent != null)
                     {
-                        // In a real app, you'd send this to your own email address.
                         _logger.LogInformation("NEW CONTACT FORM from {Name} ({Email}): {Message}", 
                             contactEvent.Name, contactEvent.Email, contactEvent.Message);
                     }

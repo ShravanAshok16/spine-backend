@@ -13,7 +13,11 @@ RUN dotnet publish -c Release -o /app
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
-# Render sets the PORT environment variable at runtime[reference:1]
+
+# 🔥 Copy the Aiven CA certificate into the runtime container
+COPY Spine.Api/ca.pem ./
+
+# Render sets the PORT environment variable at runtime
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "Spine.Api.dll"]

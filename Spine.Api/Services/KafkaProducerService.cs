@@ -2,7 +2,6 @@ using Confluent.Kafka;
 using System.Text.Json;
 using Spine.Api.Events;
 
-
 namespace Spine.Api.Services;
 
 public class KafkaProducerService
@@ -11,11 +10,25 @@ public class KafkaProducerService
 
     public KafkaProducerService(IConfiguration config)
     {
+        var bootstrapServers = config["Kafka:BootstrapServers"];
+        
+        // If it's a cloud broker (contains a '.'), enable SASL/SSL
+        var isCloud = !string.IsNullOrEmpty(bootstrapServers) && bootstrapServers.Contains(".");
+
         var producerConfig = new ProducerConfig
         {
-            BootstrapServers = config?["Kafka:BootstrapServers"] ?? "localhost:9092",
+            BootstrapServers = bootstrapServers ?? "localhost:9092",
             AllowAutoCreateTopics = true
         };
+
+        if (isCloud)
+        {
+            producerConfig.SecurityProtocol = SecurityProtocol.SaslSsl;
+            producerConfig.SaslMechanism = SaslMechanism.ScramSha256; // Aiven default is usually SCRAM-SHA-256
+            producerConfig.SaslUsername = config["Kafka:SaslUsername"];
+            producerConfig.SaslPassword = config["Kafka:SaslPassword"];
+            producerConfig.SslCaLocation = config["Kafka:SslCaLocation"] ?? "./ca.pem";
+        }
 
         _producer = new ProducerBuilder<Null, string>(producerConfig).Build();
     }
