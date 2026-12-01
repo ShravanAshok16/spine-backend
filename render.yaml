@@ -1,5 +1,4 @@
 services:
-  # 1. The Backend API
   - type: web
     name: spine-api
     env: docker
@@ -23,67 +22,17 @@ services:
         value: Spine
       - key: Jwt__Audience
         value: SpineClient
+      # Replace with your actual Vercel URL after Part 2
       - key: AllowedOrigins__0
-        value: https://your-app.vercel.app # 🔥 Update this with your Vercel URL
-      # Kafka Configuration (Aiven)
-      - key: Kafka__BootstrapServers
-        sync: false
-      - key: Kafka__SaslUsername
-        sync: false
-      - key: Kafka__SaslPassword
-        sync: false
-      - key: Kafka__SaslMechanism
-        value: SCRAM-SHA-256
-      - key: Kafka__SecurityProtocol
-        value: SASL_SSL
-      - key: Kafka__SslCaLocation
-        value: ./ca.pem
-      # Email Service
-      - key: Resend__ApiKey
-        sync: false
+        value: https://your-app.vercel.app
 
-  # 2. The Background Worker
-  - type: worker
-    name: spine-worker
-    env: docker
-    plan: free
-    dockerfilePath: Dockerfile.worker
-    envVars:
-      - key: ConnectionStrings__Default
-        fromDatabase:
-          name: spine-db
-          property: connectionString
-      - key: Redis__ConnectionString
-        fromService:
-          type: redis
-          name: spine-redis
-          property: connectionString
-      # Kafka Configuration (Aiven)
-      - key: Kafka__BootstrapServers
-        sync: false
-      - key: Kafka__SaslUsername
-        sync: false
-      - key: Kafka__SaslPassword
-        sync: false
-      - key: Kafka__SaslMechanism
-        value: SCRAM-SHA-256
-      - key: Kafka__SecurityProtocol
-        value: SASL_SSL
-      - key: Kafka__SslCaLocation
-        value: ./ca.pem
-      # Email Service
-      - key: Resend__ApiKey
-        sync: false
-
-  # 3. Redis Cache
   - type: redis
     name: spine-redis
     plan: free
-    ipAllowList: [] 
-    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # Allow internal connections only
+    maxmemoryPolicy: allkeys-lru # Best for caching[reference:3]
 
 databases:
-  # 4. PostgreSQL Database
   - name: spine-db
     plan: free
     databaseName: spine
